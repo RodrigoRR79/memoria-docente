@@ -22,31 +22,32 @@
     let audioChunks = new Array();
 
     window.addEventListener('message', async function(event) {
-      const frame = document.getElementById('appFrame').contentWindow;
+      if (!event.source) return;
       if (event.data === 'INICIAR_GRAVACAO') {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           audioChunks = new Array();
           mediaRecorder = new MediaRecorder(stream);
-          mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
-          mediaRecorder.onstop = () => {
-            stream.getTracks().forEach(t => t.stop());
+          mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = function() {
+            stream.getTracks().forEach(function(t) { t.stop(); });
             const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
             const reader = new FileReader();
-            reader.onloadend = () => {
-              frame.postMessage({ tipo: 'AUDIO_PRONTO', base64: reader.result, mime: blob.type }, '*');
+            reader.onloadend = function() {
+              event.source.postMessage({ tipo: 'AUDIO_PRONTO', base64: reader.result, mime: blob.type }, '*');
             };
             reader.readAsDataURL(blob);
           };
           mediaRecorder.start();
-          frame.postMessage({ tipo: 'GRAVACAO_INICIADA' }, '*');
+          event.source.postMessage({ tipo: 'GRAVACAO_INICIADA' }, '*');
         } catch (err) {
-          frame.postMessage({ tipo: 'GRAVACAO_ERRO' }, '*');
+          event.source.postMessage({ tipo: 'GRAVACAO_ERRO' }, '*');
         }
       } else if (event.data === 'PARAR_GRAVACAO' && mediaRecorder && mediaRecorder.state !== 'inactive') {
         mediaRecorder.stop();
       }
     });
+    
   </script>
 </body>
 </html>
