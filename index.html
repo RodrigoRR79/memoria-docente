@@ -19,14 +19,14 @@
     }
 
     let mediaRecorder = null;
-    let audioChunks = new array();
+    let audioChunks = new Array();
 
     window.addEventListener('message', async function(event) {
       const frame = document.getElementById('appFrame').contentWindow;
       if (event.data === 'INICIAR_GRAVACAO') {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          audioChunks = new array();
+          audioChunks = new Array();
           mediaRecorder = new MediaRecorder(stream);
           mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
           mediaRecorder.onstop = () => {
