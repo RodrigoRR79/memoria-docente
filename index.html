@@ -20,9 +20,12 @@
 
     let mediaRecorder = null;
     let audioChunks = new Array();
+    let speechRec = null;
 
     window.addEventListener('message', async function(event) {
       if (!event.source) return;
+      const origem = event.source;
+
       if (event.data === 'INICIAR_GRAVACAO') {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -34,20 +37,39 @@
             const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
             const reader = new FileReader();
             reader.onloadend = function() {
-              event.source.postMessage({ tipo: 'AUDIO_PRONTO', base64: reader.result, mime: blob.type }, '*');
+              origem.postMessage({ tipo: 'AUDIO_PRONTO', base64: reader.result, mime: blob.type }, '*');
             };
             reader.readAsDataURL(blob);
           };
           mediaRecorder.start();
-          event.source.postMessage({ tipo: 'GRAVACAO_INICIADA' }, '*');
+
+          // Inicia transcrição visual em tempo real na janela principal
+          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SpeechRecognition) {
+            speechRec = new SpeechRecognition();
+            speechRec.lang = 'pt-BR';
+            speechRec.continuous = true;
+            speechRec.interimResults = true;
+            speechRec.onresult = function(e) {
+              let parcial = '';
+              for (let i = 0; i < e.results.length; i++) {
+                parcial += e.results[i][0].transcript;
+              }
+              origem.postMessage({ tipo: 'TEXTO_AO_VIVO', texto: parcial }, '*');
+            };
+            speechRec.onerror = function() {};
+            speechRec.start();
+          }
+
+          origem.postMessage({ tipo: 'GRAVACAO_INICIADA' }, '*');
         } catch (err) {
-          event.source.postMessage({ tipo: 'GRAVACAO_ERRO' }, '*');
+          origem.postMessage({ tipo: 'GRAVACAO_ERRO' }, '*');
         }
-      } else if (event.data === 'PARAR_GRAVACAO' && mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
+      } else if (event.data === 'PARAR_GRAVACAO') {
+        if (speechRec) { try { speechRec.stop(); } catch(e) {} }
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') { mediaRecorder.stop(); }
       }
     });
-    
-  </script>
+  </script>  
 </body>
 </html>
