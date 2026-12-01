@@ -12,17 +12,41 @@
   </style>
 </head>
 <body>
-  <iframe 
-    src="https://script.google.com/macros/s/AKfycbxOdF2j7pB0pJsIBAjZi65H2xniaR5iGwEVSwiqbMkB-acxLj71DqyTyDHO5wA0nvs/exec" 
-    allow="microphone; camera; clipboard-write"
-    allowfullscreen>
-  </iframe>
+  <iframe id="appFrame" src="https://script.google.com/macros/s/AKfycbxOdF2j7pB0pJsIBAjZi65H2xniaR5iGwEVSwiqbMkB-acxLj71DqyTyDHO5wA0nvs/exec" allow="microphone; camera; clipboard-write" allowfullscreen></iframe>
   <script>
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function() {
-        navigator.serviceWorker.register('sw.js').catch(function(){});
-      });
+      window.addEventListener('load', function() { navigator.serviceWorker.register('sw.js').catch(function(){}); });
     }
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+
+    window.addEventListener('message', async function(event) {
+      const frame = document.getElementById('appFrame').contentWindow;
+      if (event.data === 'INICIAR_GRAVACAO') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              frame.postMessage({ tipo: 'AUDIO_PRONTO', base64: reader.result, mime: blob.type }, '*');
+            };
+            reader.readAsDataURL(blob);
+          };
+          mediaRecorder.start();
+          frame.postMessage({ tipo: 'GRAVACAO_INICIADA' }, '*');
+        } catch (err) {
+          frame.postMessage({ tipo: 'GRAVACAO_ERRO' }, '*');
+        }
+      } else if (event.data === 'PARAR_GRAVACAO' && mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    });
   </script>
 </body>
 </html>
